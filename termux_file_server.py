@@ -38,6 +38,7 @@ import mimetypes
 import os
 import secrets
 import shutil
+import signal
 import socketserver
 import ssl
 import subprocess
@@ -602,6 +603,13 @@ class Server(http.server.ThreadingHTTPServer):
 def main() -> None:
     global ROOT, TOKEN
 
+    # 输出被重定向到日志文件时是块缓冲的，会导致启动横幅迟迟不落盘、
+    # 管理脚本等不到"已就绪"。这里改成行缓冲。
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except (AttributeError, OSError):
+        pass
+
     ap = argparse.ArgumentParser(description="Termux 本机（回环）HTTPS 文件传输服务器")
     ap.add_argument("-p", "--port", type=int, default=8443, help="监听端口（默认 8443）")
     ap.add_argument("-d", "--dir", default=str(APP_DIR / "files"),
@@ -641,6 +649,19 @@ def main() -> None:
     print("  浏览器提示证书不受信任时，点 [高级] → [继续前往]")
     print("  Ctrl+C 停止")
     print(bar)
+
+    # 收到 SIGTERM（kill / 脚本 stop）时走和 Ctrl+C 相同的清理路径
+    def _on_signal(signum, frame):
+        raise KeyboardInterrupt
+
+    for name in ("SIGTERM", "SIGHUP", "SIGINT"):
+        sig = getattr(signal, name, None)
+        if sig is None:          # Windows 上没有 SIGHUP
+            continue
+        try:
+            signal.signal(sig, _on_signal)
+        except (ValueError, OSError):
+            pass
 
     try:
         httpd.serve_forever()
