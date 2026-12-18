@@ -25,6 +25,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PY_SCRIPT="$SCRIPT_DIR/termux_file_server.py"
+# python脚本和这个文件放在同一个文件夹下
 
 RUN_DIR="${RUN_DIR:-$HOME/.termux_file_server}"
 PID_FILE="$RUN_DIR/server.pid"
